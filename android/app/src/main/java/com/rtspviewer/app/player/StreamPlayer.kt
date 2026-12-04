@@ -16,6 +16,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.rtsp.RtspMediaSource
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -53,7 +54,12 @@ class StreamPlayer(context: Context) {
     private val _ui = MutableStateFlow(Ui())
     val ui: StateFlow<Ui> = _ui.asStateFlow()
 
-    private val exo: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+    // Decoder fallback: when the phone's hardware decoder refuses a stream (e.g. 2K from a cheap
+    // SoC), try the next decoder, down to Android's software decoders, instead of failing.
+    private val exo: ExoPlayer = ExoPlayer.Builder(
+        context.applicationContext,
+        DefaultRenderersFactory(context.applicationContext).setEnableDecoderFallback(true),
+    )
         .setLoadControl(
             DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
@@ -384,6 +390,9 @@ class StreamPlayer(context: Context) {
             "401" in text || "Unauthorized" in text -> "Nieprawidłowy login lub hasło."
             error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Przekroczono czas połączenia."
             error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "Kamera jest nieosiągalna."
+            error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                error.errorCode == PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED ->
+                "Telefon nie potrafi zdekodować tego strumienia (spróbuj strumienia o niższej jakości, np. stream2)."
             else -> "Błąd odtwarzania (${error.errorCodeName})."
         }
         return "$reason [$detail]"
