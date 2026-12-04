@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -88,13 +89,14 @@ fun PlayerOverlay(
 private fun OverlayButton(icon: ImageVector, description: String, onClick: () -> Unit, modifier: Modifier) {
     Box(
         modifier = modifier
-            .size(40.dp)
+            .systemGestureExclusion()
+            .size(48.dp)
             .clip(CircleShape)
             .background(OverlayBackground)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = description, tint = Color.White)
+        Icon(icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(26.dp))
     }
 }
 
