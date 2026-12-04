@@ -58,6 +58,7 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
     val player = remember(stream.id) { StreamPlayer(context) }
     val ui by player.ui.collectAsStateWithLifecycle()
     var fullscreen by rememberSaveable { mutableStateOf(false) }
+    var touchLocked by rememberSaveable { mutableStateOf(false) }
     val uri = remember(stream) { RtspUrl.withCredentials(stream.url, stream.username, stream.password) }
 
     // Play while the app is visible; stop in the background, resume on return.
@@ -83,15 +84,48 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
     // Turning the phone sideways enters fullscreen, turning it back leaves it (like the iOS app).
     DeviceRotation { landscape -> fullscreen = landscape }
     BackHandler(enabled = fullscreen) { fullscreen = false }
+    // Registered last so it wins: while the touch lock is on, Back does nothing.
+    BackHandler(enabled = touchLocked) { }
 
+    Box(Modifier.fillMaxSize()) {
+        PlayerContent(
+            stream = stream,
+            player = player,
+            ui = ui,
+            fullscreen = fullscreen,
+            touchLocked = touchLocked,
+            onLock = { touchLocked = true },
+            onFullscreenChange = { fullscreen = it },
+            onBack = onBack,
+        )
+        if (touchLocked) {
+            TouchLockLayer(onUnlock = { touchLocked = false })
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PlayerContent(
+    stream: StreamItem,
+    player: StreamPlayer,
+    ui: StreamPlayer.Ui,
+    fullscreen: Boolean,
+    touchLocked: Boolean,
+    onLock: () -> Unit,
+    onFullscreenChange: (Boolean) -> Unit,
+    onBack: () -> Unit,
+) {
     if (fullscreen) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             ZoomableVideo(player, Modifier.fillMaxSize())
             PlayerOverlay(
                 ui = ui,
                 fullscreen = true,
+                touchLocked = touchLocked,
+                onLock = onLock,
                 onReconnect = player::reconnect,
-                onToggleFullscreen = { fullscreen = false },
+                onToggleFullscreen = { onFullscreenChange(false) },
                 modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout),
             )
         }
@@ -126,8 +160,10 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
                     PlayerOverlay(
                         ui = ui,
                         fullscreen = false,
+                        touchLocked = touchLocked,
+                        onLock = onLock,
                         onReconnect = player::reconnect,
-                        onToggleFullscreen = { fullscreen = true },
+                        onToggleFullscreen = { onFullscreenChange(true) },
                         modifier = Modifier.fillMaxSize(),
                     )
                 }

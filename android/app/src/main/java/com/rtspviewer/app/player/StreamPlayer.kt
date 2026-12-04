@@ -89,6 +89,9 @@ class StreamPlayer(context: Context) {
     private var clockSampleAt = 0L
     private var clockSamplePosition = 0L
     private var measuredClock = 0f
+    private var fpsSampleAt = 0L
+    private var fpsSampleFrames = 0
+    private var measuredFps = 0f
 
     private var textureView: TextureView? = null
     private var aspectLayout: AspectRatioFrameLayout? = null
@@ -191,6 +194,8 @@ class StreamPlayer(context: Context) {
         bufferingSince = null
         catchUpCheckAt = 0
         clockSampleAt = 0
+        fpsSampleAt = 0
+        measuredFps = 0f
         sessionStartedAt = SystemClock.elapsedRealtime()
         exo.setPlaybackSpeed(1f)
         val source = RtspMediaSource.Factory()
@@ -245,6 +250,7 @@ class StreamPlayer(context: Context) {
             exo.setPlaybackSpeed(1f)
         }
         measureClock(now)
+        measureFps(now)
         publish(now, state, lead)
     }
 
@@ -302,6 +308,24 @@ class StreamPlayer(context: Context) {
         }
     }
 
+    /** Frames actually shown per second – cameras like Tapo don't announce their frame rate. */
+    private fun measureFps(now: Long) {
+        val counters = exo.videoDecoderCounters ?: return
+        counters.ensureUpdated()
+        val frames = counters.renderedOutputBufferCount
+        if (fpsSampleAt == 0L || frames < fpsSampleFrames) {
+            fpsSampleAt = now
+            fpsSampleFrames = frames
+            return
+        }
+        val elapsed = now - fpsSampleAt
+        if (elapsed >= 1_000) {
+            measuredFps = (frames - fpsSampleFrames) * 1_000f / elapsed
+            fpsSampleAt = now
+            fpsSampleFrames = frames
+        }
+    }
+
     private fun publish(now: Long, state: Int, lead: Long) {
         val speed = exo.playbackParameters.speed
         val status = when {
@@ -337,7 +361,7 @@ class StreamPlayer(context: Context) {
             audioCodec = audioDescription(exo.audioFormat),
             width = size.width,
             height = size.height,
-            framesPerSecond = video?.frameRate?.takeIf { it > 0 } ?: 0f,
+            framesPerSecond = measuredFps.takeIf { it > 0 } ?: video?.frameRate?.takeIf { it > 0 } ?: 0f,
             bufferMs = lead.coerceAtLeast(0),
             clockRate = measuredClock,
             liveJumps = liveJumps,

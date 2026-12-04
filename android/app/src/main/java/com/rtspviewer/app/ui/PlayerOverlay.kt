@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
@@ -38,13 +39,16 @@ import java.util.Locale
 internal val OverlayBackground = Color.Black.copy(alpha = 0.5f)
 
 /**
- * Controls over the video: status badge top-right (with the phone's battery and network below it
- * in fullscreen), reconnect button bottom-left, fullscreen button bottom-right.
+ * Controls over the video: touch-lock padlock top-left, status badge top-right (with the phone's
+ * battery and network below it in fullscreen), reconnect button bottom-left, fullscreen button
+ * bottom-right. While the touch lock is on only the status stays – [TouchLockLayer] shows the padlock.
  */
 @Composable
 fun PlayerOverlay(
     ui: StreamPlayer.Ui,
     fullscreen: Boolean,
+    touchLocked: Boolean,
+    onLock: () -> Unit,
     onReconnect: () -> Unit,
     onToggleFullscreen: () -> Unit,
     modifier: Modifier = Modifier,
@@ -58,6 +62,13 @@ fun PlayerOverlay(
             StatusBadge(ui)
             if (fullscreen) DeviceStatusPill()
         }
+        if (touchLocked) return@Box
+        OverlayButton(
+            icon = Icons.Filled.LockOpen,
+            description = "Zablokuj dotyk",
+            onClick = onLock,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
         OverlayButton(
             icon = Icons.Filled.Refresh,
             description = "Połącz ponownie z kamerą",
