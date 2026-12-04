@@ -4,7 +4,13 @@ on:
   push:
     branches: [main, master]
     tags: ["v*"]
+    paths-ignore:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
   pull_request:
+    paths-ignore:
+      - "android/**"
+      - ".github/workflows/build-apk.yml"
   workflow_dispatch:
 
 permissions:

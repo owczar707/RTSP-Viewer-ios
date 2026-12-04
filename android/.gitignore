@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.kotlin/
+# Signing keys never go into the repository – they live in GitHub Secrets.
+*.jks
+*.keystore
