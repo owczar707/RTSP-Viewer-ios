@@ -85,7 +85,7 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
     KeepScreenOn(activity)
     ShowOverLockScreen(activity)
     KeepScreenOnAgainstPowerButton(enabled = touchLocked, context = context)
-    PinAppWhileLocked(activity, enabled = touchLocked)
+    val pinned = rememberAppPinnedWhileLocked(activity, enabled = touchLocked)
     FullscreenWindow(activity, fullscreen)
     // Turning the phone sideways enters fullscreen, turning it back leaves it (like the iOS app).
     DeviceRotation { landscape -> fullscreen = landscape }
@@ -105,7 +105,12 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
             onBack = onBack,
         )
         if (touchLocked) {
-            TouchLockLayer(onUnlock = { touchLocked = false })
+            TouchLockLayer(
+                onUnlock = { touchLocked = false },
+                pinned = pinned,
+                onPin = { activity?.pinApp() },
+                onOpenSettings = { context.openPinningSettings() },
+            )
         }
     }
 }

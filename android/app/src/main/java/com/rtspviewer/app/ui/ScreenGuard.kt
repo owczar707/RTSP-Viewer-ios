@@ -10,11 +10,17 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.delay
 
 /** Lets the player appear over the lock screen (no PIN needed to see the camera) while it is open. */
 @Composable
@@ -55,22 +61,44 @@ fun KeepScreenOnAgainstPowerButton(enabled: Boolean, context: Context) {
 
 /**
  * While the touch lock is on, pin the app (Android "screen pinning", like iOS Guided Access):
- * the navigation bar swiped in from the edge can no longer leave the app. Android asks once
- * per pin for confirmation. Runs as an effect, so the power-button guard is already removed when
- * the app unpins itself (unpinning may lock the phone, and that must not wake the screen again).
+ * Home, Back and Recents from the swiped-in navigation bar can no longer leave the app. Android
+ * asks for confirmation each time, and MIUI ignores the request while pinning is switched off in
+ * its settings, so the actual state is polled and returned for the lock screen to show.
+ * Runs as an effect, so the power-button guard is already removed when the app unpins itself
+ * (unpinning may lock the phone, and that must not wake the screen again).
  */
 @Composable
-fun PinAppWhileLocked(activity: Activity?, enabled: Boolean) {
+fun rememberAppPinnedWhileLocked(activity: Activity?, enabled: Boolean): Boolean {
+    var pinned by remember { mutableStateOf(false) }
     LaunchedEffect(activity, enabled) {
         val target = activity ?: return@LaunchedEffect
         if (enabled) {
-            if (!target.isInLockTask()) runCatching { target.startLockTask() }
-        } else if (target.isInLockTask()) {
-            runCatching { target.stopLockTask() }
+            target.pinApp()
+            while (true) {
+                pinned = target.isInLockTask()
+                delay(500)
+            }
+        } else {
+            pinned = false
+            if (target.isInLockTask()) runCatching { target.stopLockTask() }
         }
     }
     DisposableEffect(activity) {
         onDispose { if (activity?.isInLockTask() == true) runCatching { activity.stopLockTask() } }
+    }
+    return pinned
+}
+
+fun Activity.pinApp() {
+    if (!isInLockTask()) runCatching { startLockTask() }
+}
+
+/** Screen pinning has no settings shortcut of its own; it lives under security (or search for it). */
+fun Context.openPinningSettings() {
+    val intents = listOf(Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS))
+    for (intent in intents) {
+        val opened = runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+        if (opened) return
     }
 }
 

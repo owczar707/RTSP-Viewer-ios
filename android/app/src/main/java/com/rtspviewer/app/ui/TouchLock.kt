@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +54,7 @@ import kotlinx.coroutines.launch
 
 private const val UNLOCK_HOLD_MS = 2_000f
 private const val PANEL_VISIBLE_MS = 5_000L
+private const val PIN_WARNING_DELAY_MS = 4_000L
 
 /**
  * Covers the whole screen and swallows every touch while the touch lock is on – the Android
@@ -57,9 +62,24 @@ private const val PANEL_VISIBLE_MS = 5_000L
  * holding it (or the small padlock in the corner) for 2 seconds unlocks.
  */
 @Composable
-fun TouchLockLayer(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
+fun TouchLockLayer(
+    onUnlock: () -> Unit,
+    pinned: Boolean,
+    onPin: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var panelShownAt by remember { mutableIntStateOf(0) }
     var progress by remember { mutableFloatStateOf(0f) }
+    // Give Android's "pin this app?" question a moment before warning that pinning is off.
+    var showPinWarning by remember { mutableStateOf(false) }
+    LaunchedEffect(pinned) {
+        showPinWarning = false
+        if (!pinned) {
+            delay(PIN_WARNING_DELAY_MS)
+            showPinWarning = true
+        }
+    }
     val scope = rememberCoroutineScope()
     val currentOnUnlock by rememberUpdatedState(onUnlock)
 
@@ -146,7 +166,58 @@ fun TouchLockLayer(onUnlock: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
         }
+
+        if (showPinWarning) {
+            PinWarning(
+                onPin = onPin,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(16.dp),
+            )
+        }
     }
+}
+
+/** Shown while the app is not pinned: the swiped-in navigation bar can still leave the app. */
+@Composable
+private fun PinWarning(onPin: () -> Unit, onOpenSettings: () -> Unit, modifier: Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(Color(0xE6B71C1C))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            "Aplikacja nie jest przypięta – z dołu ekranu da się ją zamknąć",
+            color = Color.White,
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            WarningAction("Przypnij", onPin)
+            WarningAction("Ustawienia", onOpenSettings)
+        }
+    }
+}
+
+@Composable
+private fun WarningAction(label: String, onClick: () -> Unit) {
+    Text(
+        label,
+        color = Color.White,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .systemGestureExclusion()
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color.White.copy(alpha = 0.2f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+    )
 }
 
 @Composable
