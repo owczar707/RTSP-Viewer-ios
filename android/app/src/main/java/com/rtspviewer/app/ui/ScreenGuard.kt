@@ -1,6 +1,7 @@
 package com.rtspviewer.app.ui
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -12,6 +13,7 @@ import android.os.PowerManager
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.core.content.ContextCompat
 
 /** Lets the player appear over the lock screen (no PIN needed to see the camera) while it is open. */
@@ -50,6 +52,31 @@ fun KeepScreenOnAgainstPowerButton(enabled: Boolean, context: Context) {
         }
     }
 }
+
+/**
+ * While the touch lock is on, pin the app (Android "screen pinning", like iOS Guided Access):
+ * the navigation bar swiped in from the edge can no longer leave the app. Android asks once
+ * per pin for confirmation. Runs as an effect, so the power-button guard is already removed when
+ * the app unpins itself (unpinning may lock the phone, and that must not wake the screen again).
+ */
+@Composable
+fun PinAppWhileLocked(activity: Activity?, enabled: Boolean) {
+    LaunchedEffect(activity, enabled) {
+        val target = activity ?: return@LaunchedEffect
+        if (enabled) {
+            if (!target.isInLockTask()) runCatching { target.startLockTask() }
+        } else if (target.isInLockTask()) {
+            runCatching { target.stopLockTask() }
+        }
+    }
+    DisposableEffect(activity) {
+        onDispose { if (activity?.isInLockTask() == true) runCatching { activity.stopLockTask() } }
+    }
+}
+
+private fun Context.isInLockTask(): Boolean =
+    getSystemService(ActivityManager::class.java)?.lockTaskModeState
+        ?.let { it != ActivityManager.LOCK_TASK_MODE_NONE } ?: false
 
 fun Context.isScreenOn(): Boolean = getSystemService(PowerManager::class.java)?.isInteractive ?: true
 
