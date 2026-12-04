@@ -61,13 +61,16 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
     var touchLocked by rememberSaveable { mutableStateOf(false) }
     val uri = remember(stream) { RtspUrl.withCredentials(stream.url, stream.username, stream.password) }
 
-    // Play while the app is visible; stop in the background, resume on return.
+    // Play while the app is visible; stop in the background, resume on return. With the touch
+    // lock on, a screen-off caused by the power button is undone at once, so keep the stream going.
     val lifecycleOwner = LocalLifecycleOwner.current
+    val keepPlayingWhenScreenOff by rememberUpdatedState(touchLocked)
     DisposableEffect(lifecycleOwner, uri) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_START -> player.start(uri)
-                Lifecycle.Event.ON_STOP -> player.stop()
+                Lifecycle.Event.ON_STOP ->
+                    if (!(keepPlayingWhenScreenOff && !context.isScreenOn())) player.stop()
                 else -> Unit
             }
         }
@@ -80,6 +83,8 @@ fun PlayerScreen(stream: StreamItem, onBack: () -> Unit) {
     }
 
     KeepScreenOn(activity)
+    ShowOverLockScreen(activity)
+    KeepScreenOnAgainstPowerButton(enabled = touchLocked, context = context)
     FullscreenWindow(activity, fullscreen)
     // Turning the phone sideways enters fullscreen, turning it back leaves it (like the iOS app).
     DeviceRotation { landscape -> fullscreen = landscape }

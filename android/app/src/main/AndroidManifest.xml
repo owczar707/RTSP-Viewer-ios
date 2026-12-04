@@ -5,6 +5,8 @@
     <!-- Connection type and Wi-Fi signal strength shown in fullscreen -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- Touch lock: switch the screen back on after an accidental press of the power button -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
         android:allowBackup="false"
