@@ -369,16 +369,24 @@ class StreamPlayer(context: Context) {
         return parts.joinToString(", ")
     }
 
+    /** A readable reason plus the underlying exception, so problems can be diagnosed from the screen. */
     private fun describe(error: PlaybackException): String {
-        val text = generateSequence<Throwable>(error) { it.cause }.mapNotNull { it.message }.joinToString(" ")
-        return when {
-            "401" in text -> "Nieprawidłowy login lub hasło."
-            error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ->
-                "Przekroczono czas połączenia."
-            error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ->
-                "Kamera jest nieosiągalna."
+        val causes = generateSequence<Throwable>(error) { it.cause }.toList()
+        val text = causes.mapNotNull { it.message }.joinToString(" ")
+        val root = causes.last()
+        val detail = listOfNotNull(root.javaClass.simpleName, root.message?.take(160)).joinToString(": ")
+        val reason = when {
+            causes.any { it is java.net.NoRouteToHostException } ->
+                "Brak trasy do kamery – czy telefon jest w tej samej sieci Wi-Fi co kamera?"
+            causes.any { it is java.net.UnknownHostException } -> "Nie można odnaleźć adresu kamery."
+            causes.any { it is java.net.ConnectException } -> "Kamera odrzuciła połączenie albo jest nieosiągalna."
+            causes.any { it is java.net.SocketTimeoutException } -> "Przekroczono czas połączenia."
+            "401" in text || "Unauthorized" in text -> "Nieprawidłowy login lub hasło."
+            error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Przekroczono czas połączenia."
+            error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> "Kamera jest nieosiągalna."
             else -> "Błąd odtwarzania (${error.errorCodeName})."
         }
+        return "$reason [$detail]"
     }
 
     private companion object {
